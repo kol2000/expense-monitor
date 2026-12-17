@@ -26,15 +26,15 @@ function rowHTML(r,editable=false){
  const account=r.own_transfer?`${r.account} → ${r.account_to}`:r.account||'Не указан';
  const date=r.day.split('-').reverse().join('.');
  const accounting=r.own_transfer?'Не входит в расходы':!r.primary?'Только для сверки':r.included?'Входит в расходы':r.status==='income'?'Не уменьшает расходы':'Не входит в расходы';
- const reason=r.status==='review'?(r.pending?'Ожидает списания банком. Обновится автоматически.':'Это расход? Выберите действие ниже.') : '';
+ const reason=r.share_stale?'Сумма покупки изменилась. Проверьте свою долю и сохраните её заново.':r.status==='review'?(r.pending?'Ожидает списания банком. Обновится автоматически.':'Это расход? Выберите действие ниже.') : '';
  return `<article class="transaction transaction-${esc(r.status)}">
  <div class="tx-main"><h3 class="tx-title">${esc(title)}</h3>${r.status!=='expense'? `<span class="badge ${r.status==='review'?'review':''}">${esc(statuses[r.status]||r.status)}</span>`:''}</div>
- <div class="amount"><strong>${headline}</strong>${!r.included?`<span class="tx-accounting">${accounting}</span>`:''}</div>
+ <div class="amount"><strong>${headline}</strong>${shareLabel(r)}${!r.included?`<span class="tx-accounting">${accounting}</span>`:''}</div>
  <div class="tx-category">${!r.own_transfer?(r.parts?.length?'Несколько категорий':esc(r.category)+(!r.parts?.length&&r.subcategory?' / '+esc(r.subcategory):'')):''}</div>
  <div class="tx-context"><time datetime="${esc(r.day)}">${esc(date)}</time><span aria-label="Счёт">${esc(account)}</span></div>
  ${r.parts?.length?`<div class="tx-note"><strong>${r.split_stale?'Разделение требует проверки':'Покупка разделена'}</strong>${r.parts.map(p=>`<div>${esc(p.category)}${p.subcategory?' / '+esc(p.subcategory):''} · ${(p.amount/100).toLocaleString('ru-RU')} ₽</div>`).join('')}</div>`:''}
  ${reason?`<p class="tx-notice">${esc(reason)}</p>`:''}${r.note?`<p class="tx-note"><span>Комментарий</span>${esc(r.note)}</p>`:''}
- ${editable?`<details class="record-editor"><summary>Подробнее / изменить</summary><div class="record-actions">${quickAccounting(r)}<label>Категория<select data-category="${esc(r.id)}" aria-label="Категория операции">${options(r.category)}</select></label><label>Подкатегория<select data-subcategory="${esc(r.id)}">${subOptions(r.category,r.subcategory)}</select></label><label class="operation-note">Примечание<textarea data-local-note maxlength="2000" rows="2" placeholder="Примечание (необязательно)">${esc(r.local_note||'')}</textarea></label><button data-save="${esc(r.id)}">Сохранить</button><details class="advanced-editor"><summary>Правила и сведения об источнике</summary><p class="tx-original">Источник: ${esc(sourceLabel(r.source))}</p><p class="tx-original">Категория источника: ${esc(r.original_category||'Без категории')}</p><p class="tx-original">${esc(r.category_reason||'')} · ${esc(r.decision_reason||'')}</p>${!r.own_transfer&&r.kind!=='income'?`<button class="secondary" data-split="${esc(r.id)}">Разделить покупку</button>`:''}${r.original_category?`<button class="secondary" data-map-from="${esc(r.id)}">Исправить соответствие источника</button>`:''}${r.source==='manual'?`<button class="secondary" data-manual-edit="${esc(r.id)}">Сумма, дата и описание</button><button class="quiet" data-manual-delete="${esc(r.id)}">В корзину</button>`:''}${r.source==='zenmoney'&&r.payee?`<button class="secondary" data-rule-from="${esc(r.id)}">Правило для получателя</button><button class="quiet" data-auto-category="${esc(r.id)}">Вернуть автокатегорию</button>`:''}</details></div></details>`:''}</article>`;
+ ${editable?`<details class="record-editor"><summary>Подробнее / изменить</summary><div class="record-actions">${quickAccounting(r)}${shareEditor(r)}<label>Категория<select data-category="${esc(r.id)}" aria-label="Категория операции">${options(r.category)}</select></label><label>Подкатегория<select data-subcategory="${esc(r.id)}">${subOptions(r.category,r.subcategory)}</select></label><label class="operation-note">Примечание<textarea data-local-note maxlength="2000" rows="2" placeholder="Примечание (необязательно)">${esc(r.local_note||'')}</textarea></label><button data-save="${esc(r.id)}">Сохранить</button><details class="advanced-editor"><summary>Правила и сведения об источнике</summary><p class="tx-original">Источник: ${esc(sourceLabel(r.source))}</p><p class="tx-original">Категория источника: ${esc(r.original_category||'Без категории')}</p><p class="tx-original">${esc(r.category_reason||'')} · ${esc(r.decision_reason||'')}</p>${!r.own_transfer&&r.kind!=='income'&&!r.share?`<button class="secondary" data-split="${esc(r.id)}">Разделить категории</button>`:''}${r.original_category?`<button class="secondary" data-map-from="${esc(r.id)}">Исправить соответствие источника</button>`:''}${r.source==='manual'?`<button class="secondary" data-manual-edit="${esc(r.id)}">Сумма, дата и описание</button><button class="quiet" data-manual-delete="${esc(r.id)}">В корзину</button>`:''}${r.source==='zenmoney'&&r.payee?`<button class="secondary" data-rule-from="${esc(r.id)}">Правило для получателя</button><button class="quiet" data-auto-category="${esc(r.id)}">Вернуть автокатегорию</button>`:''}</details></div></details>`:''}</article>`;
 }
 
 function showPage(page){if($('operationDialog')?.open)$('operationDialog').close();currentPage=page;document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==page);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('pageTitle').textContent={accounts:'Счета',overview:'Обзор расходов',transactions:'Все операции',reconcile:'Сверка с EasyFinance',settings:'Категории и данные',appearance:'Настройки',history:'История изменений',reports:'Отчёты',attention:'Требует внимания'}[page];document.querySelector('.month-navigation').hidden=page==='accounts';if(page==='accounts'){renderAccounts();autoRefresh();}updatePeriodLabels();if(page==='history')loadHistory().catch(e=>toast(e.message));if(page==='attention')loadAttention().catch(e=>toast(e.message));if(page==='reports')loadReports().catch(e=>toast(e.message));}
@@ -70,7 +70,7 @@ document.addEventListener('click',async event=>{
  const button=event.target.closest('button');if(!button)return;
  if(button.dataset.page)showPage(button.dataset.page);
  if(button.hasAttribute('data-suggest'))await busy(button,async()=>{await api('mapping',{original:button.dataset.suggest,category:button.dataset.value});await load();toast('Соответствие сохранено');});
- if(button.dataset.save){await busy(button,async()=>{const id=button.dataset.save;const editor=button.closest('.record-actions');const select=editor.querySelector('[data-category]');const original=featureRecords.get(id);const patch={id,local_note:editor.querySelector('[data-local-note]').value};if(select.value!==original.category||editor.querySelector('[data-subcategory]').value!==(original.subcategory||'')){Object.assign(patch,{category:select.value,subcategory:editor.querySelector('[data-subcategory]').value});}await api('edit',patch);$('operationDialog').close();await load();toast('Операция сохранена');});}
+ if(button.dataset.save){await busy(button,async()=>{const id=button.dataset.save;const editor=button.closest('.record-actions');const select=editor.querySelector('[data-category]');const original=featureRecords.get(id);const patch={id,...sharePatch(editor,original),local_note:editor.querySelector('[data-local-note]').value};if(select.value!==original.category||editor.querySelector('[data-subcategory]').value!==(original.subcategory||'')){Object.assign(patch,{category:select.value,subcategory:editor.querySelector('[data-subcategory]').value});}await api('edit',patch);$('operationDialog').close();await load();toast('Операция сохранена');});}
  if(button.dataset.rename){await busy(button,async()=>{const old=button.dataset.rename;const input=[...document.querySelectorAll('[data-rename-input]')].find(e=>e.dataset.renameInput===old);await api('categories',{old,name:input.value});await load();toast('Категории обновлены');});}
 });
 document.addEventListener('change',event=>{if(event.target.matches('[data-map]'))busy(event.target,async()=>{await api('mapping',{original:event.target.dataset.map,category:event.target.value});await load();toast('Соответствие сохранено');});});
@@ -174,7 +174,7 @@ function operationTable(rows){
  featureRecords.set(r.id,r);
  const review=['category','review'].includes(r.attention);
  const status=review?(r.attention==='category'?'Уточнить категорию':'Нужно решение'):r.pending&&!r.own_transfer?'Ожидает банка':r.own_transfer?'Свой перевод':!r.primary?'Для сверки':r.included?'Учтено':r.status==='income'?'Поступление':'Исключено';
- return `<tr class="${review?'needs-review':''}"><td class="date-cell">${esc(r.day.split('-').reverse().join('.'))}</td><td><strong>${esc(r.payee||(r.own_transfer?'Перевод между счетами':r.category))}</strong>${r.local_note?`<div class="local-note">${esc(r.local_note)}</div>`:''}</td><td>${esc(r.parts?.length?'Несколько категорий':r.category)}${r.subcategory?`<small>${esc(r.subcategory)}</small>`:''}</td><td>${esc(r.account)}${r.own_transfer?` → ${esc(r.account_to)}`:''}</td><td class="numeric"><strong>${r.kind==='income'?'+'+((r.display_amount??r.amount)/100).toLocaleString('ru-RU')+' ₽':money(r.rubles)}</strong></td><td><span class="table-status">${status}</span></td><td><button class="secondary" data-open-operation="${esc(r.id)}" aria-label="Изменить операцию ${esc(r.payee||r.category)}">Изменить</button></td></tr>`;
+ return `<tr class="${review?'needs-review':''}"><td class="date-cell">${esc(r.day.split('-').reverse().join('.'))}</td><td><strong>${esc(r.payee||(r.own_transfer?'Перевод между счетами':r.category))}</strong>${r.local_note?`<div class="local-note">${esc(r.local_note)}</div>`:''}</td><td>${esc(r.parts?.length?'Несколько категорий':r.category)}${r.subcategory?`<small>${esc(r.subcategory)}</small>`:''}</td><td>${esc(r.account)}${r.own_transfer?` → ${esc(r.account_to)}`:''}</td><td class="numeric"><strong>${r.kind==='income'?'+'+((r.display_amount??r.amount)/100).toLocaleString('ru-RU')+' ₽':money(r.rubles)}</strong>${shareLabel(r)}</td><td><span class="table-status">${status}</span></td><td><button class="secondary" data-open-operation="${esc(r.id)}" aria-label="Изменить операцию ${esc(r.payee||r.category)}">Изменить</button></td></tr>`;
  }).join('')}</tbody></table></div>`;
 }
 document.body.insertAdjacentHTML('beforeend','<dialog id="operationDialog"><div class="panel-head"><h2>Операция</h2><button id="operationClose" class="quiet">Закрыть</button></div><div id="operationContent"></div></dialog>');
@@ -198,11 +198,66 @@ document.addEventListener('click',async event=>{
  editor.dataset.saving='1';buttons.forEach(b=>b.disabled=true);
  await busy(button,async()=>{
   const id=button.dataset.operation,original=featureRecords.get(id);
-  const patch={id,decision:button.dataset.accounting==='reset'?null:button.dataset.accounting,local_note:editor.querySelector('[data-local-note]').value};
+  const patch={id,...(button.dataset.accounting==='expense'?sharePatch(editor,original):{}),decision:button.dataset.accounting==='reset'?null:button.dataset.accounting,local_note:editor.querySelector('[data-local-note]').value};
   const category=editor.querySelector('[data-category]').value,subcategory=editor.querySelector('[data-subcategory]').value;
   if(category!==original.category||subcategory!==(original.subcategory||''))Object.assign(patch,{category,subcategory});
   await api('edit',patch);$('operationDialog').close();await load();
   toast(button.dataset.accounting==='ignored'?'Операция исключена. Отменить можно в истории изменений.':'Учёт операции обновлён');
  });
  delete editor.dataset.saving;buttons.forEach(b=>b.disabled=false);
+});
+
+function exactRubles(amount){
+ return (amount/100).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽';
+}
+function shareLabel(r){
+ if(r.share_stale)return '<small>Проверить долю</small>';
+ return r.share?`<small>из ${exactRubles(r.amount)}</small>`:'';
+}
+function shareEditor(r){
+ if(r.own_transfer||r.kind==='income'||r.parts?.length||r.amount<2||!r.primary)return '';
+ return `<div class="share-editor" data-total="${r.amount}">
+  <label><input type="checkbox" data-partial ${r.share?'checked':''}> Учесть частично</label>
+  <div class="share-fields" ${r.share?'':'hidden'}>
+   <label>Моя доля, ₽<input inputmode="decimal" data-personal placeholder="Введите сумму" value="${r.share?(r.share/100).toFixed(2).replace('.',','):''}"></label>
+   ${['½','⅓','¼'].map((name,i)=>`<button type="button" class="secondary" data-divide="${i+2}" aria-label="Разделить на ${i+2}">${name}</button>`).join('')}
+   <output aria-live="polite">${r.share&&!r.share_stale?'Не учитывать '+exactRubles(r.amount-r.share):''}</output>
+  </div></div>`;
+}
+function readShare(box){
+ const value=box.querySelector('[data-personal]').value.trim().replace(',','.');
+ const amount=Math.round(Number(value)*100);
+ return /^\d+(?:\.\d{1,2})?$/.test(value)&&amount>0&&amount<Number(box.dataset.total)?amount:null;
+}
+function sharePatch(editor,r){
+ const box=editor.querySelector('.share-editor');
+ if(!box)return {};
+ if(!box.querySelector('[data-partial]').checked)return r.share?{share:null}:{};
+ const amount=readShare(box);
+ if(!amount){
+  box.querySelector('[data-personal]').focus();
+  throw new Error('Укажите долю больше нуля и меньше суммы покупки');
+ }
+ return {share:(amount/100).toFixed(2),original_amount:r.amount};
+}
+function previewShare(box){
+ const amount=readShare(box);
+ box.querySelector('output').textContent=amount?'Не учитывать '+exactRubles(Number(box.dataset.total)-amount):'Введите долю меньше '+exactRubles(Number(box.dataset.total));
+}
+document.addEventListener('input',e=>{
+ const box=e.target.closest('.share-editor');
+ if(!box)return;
+ if(e.target.matches('[data-partial]')){
+  box.querySelector('.share-fields').hidden=!e.target.checked;
+  if(e.target.checked)box.querySelector('[data-personal]').focus();
+ }
+ previewShare(box);
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-divide]');
+ if(!b)return;
+ const box=b.closest('.share-editor');
+ const amount=Math.round(Number(box.dataset.total)/Number(b.dataset.divide));
+ box.querySelector('[data-personal]').value=(amount/100).toFixed(2).replace('.',',');
+ previewShare(box);
 });

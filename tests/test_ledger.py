@@ -99,6 +99,34 @@ class LedgerTests(unittest.TestCase):
                 'transaction':transactions}
     def tx(self, id='one', **extra):
         return dict({'id':id,'date':'2026-10-15','outcome':'1347.27','income':0,'outcomeAccount':'a','incomeAccount':'a','outcomeInstrument':2},**extra)
+    def test_personal_share_pending_sync_reports_and_reset(self):
+        l=self.ledger
+        l.apply_diff(self.diff([self.tx(outcome='580',hold=True)]))
+        l.edit(dict(id='zm:one',original_amount=58000,share='290',category='Кафе и доставка',local_note='Пополам'))
+        d=l.dashboard('2026-10')
+        self.assertEqual((d['total'],d['pending_total']),(0,290))
+        l.apply_diff(self.diff([self.tx(outcome='580',hold=False)],2))
+        r=l.records()[0]
+        self.assertEqual((r['amount'],r['share'],r['rubles']),(58000,29000,290))
+        self.assertEqual(l.dashboard('2026-10')['totals'],{'Кафе и доставка':290})
+        self.assertEqual(l.reports('2026-10','year')['total'],290)
+        l.apply_diff(self.diff([self.tx(outcome='590')],3))
+        self.assertTrue(l.records()[0]['share_stale'])
+        self.assertEqual(l.dashboard('2026-10')['total'],0)
+        l.edit(dict(id='zm:one',share=None))
+        self.assertEqual(l.dashboard('2026-10')['total'],590)
+
+    def test_personal_share_validation_and_undo(self):
+        l=self.ledger
+        rid=l.manual(dict(day='2026-10-20',amount='10',category='Покупки'))['id']
+        for value in ('0','-1','10','11','0.001',''):
+            with self.assertRaises(ValueError):l.edit(dict(id=rid,original_amount=1000,share=value))
+        l.edit(dict(id=rid,original_amount=1000,share='3,33'))
+        self.assertEqual(l.dashboard('2026-10')['total'],4)
+        with self.assertRaises(ValueError):l.split(dict(id=rid,parts=[dict(amount='5',category='Покупки')]*2))
+        l.undo(l.history()[0])
+        self.assertEqual(l.dashboard('2026-10')['total'],10)
+
     def test_split_preserves_rounding_sync_and_requires_review_on_amount_change(self):
         l=self.ledger;l.apply_diff(self.diff([self.tx(outcome='100.01')]))
         l.split({'id':'zm:one','parts':[{'amount':'50.01','category':'Продукты'},{'amount':'50','category':'Покупки'}]})

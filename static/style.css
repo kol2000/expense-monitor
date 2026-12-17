@@ -105,3 +105,13 @@ html[data-skin]:not([data-skin="forest"]) .badge.review,html[data-skin]:not([dat
 
 .quick-accounting{display:flex;flex-wrap:wrap;align-items:center;gap:10px;width:100%;flex-basis:100%;padding-bottom:16px;margin-bottom:4px;border-bottom:1px solid var(--line,#64776b)}.quick-accounting small{width:100%;font-size:12px;opacity:.75}
 #operationDialog .transaction{border:0;padding:0;background:transparent}#operationDialog .tx-category{display:none}#operationDialog .tx-notice{padding:8px 0;background:transparent;margin:4px 0}#operationDialog .record-actions{margin-top:12px}#operationDialog .advanced-editor{margin-top:4px}#operationDialog .operation-note textarea{min-height:64px}
+
+.record-actions .share-editor{flex:1 0 100%;min-width:0}
+.record-actions .share-editor>label{display:flex;align-items:center;gap:8px;cursor:pointer;width:fit-content}
+.share-editor input[type=checkbox]{width:18px;height:18px;margin:0}
+.share-fields:not([hidden]){display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-top:12px}
+.record-actions .share-fields label{min-width:110px;flex:0 1 155px}
+.share-fields input{width:100%;min-width:0}
+.share-fields button{font-size:18px;min-width:42px;padding:8px}
+.share-fields output{align-self:center;font-size:14px}
+.operations-table .numeric small,.amount small{display:block;font-weight:400;font-size:13px}

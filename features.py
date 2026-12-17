@@ -88,9 +88,11 @@ class Features(Improvements):
                     db.execute('UPDATE rules SET preferred=1 WHERE id=?',(row['id'],))
 
     def enrich(self, rows):
+        from ledger import rubles
         with self.db() as db:
             rules=[dict(r) for r in db.execute('SELECT * FROM rules ORDER BY preferred DESC,id')]
             details={r['id']:dict(r) for r in db.execute('SELECT * FROM record_details')}
+            shares={r['id']:r for r in db.execute('SELECT * FROM shares')}
             splits={r['id']:dict(r) for r in db.execute('SELECT * FROM splits')}
             notes={r['id']:r['note'] for r in db.execute('SELECT * FROM record_notes')}
         for r in rows:
@@ -116,6 +118,16 @@ class Features(Improvements):
             r['split_stale']=bool(split and split['amount']!=r['amount'])
             if r['split_stale'] and not r['own_transfer'] and r['status'] not in ('ignored','income'):
                 r['status']='review';r['included']=False;r['review_reason']='Сумма покупки изменилась. Исправьте или снимите разделение.'
+            share=shares.get(r['id']) if not r['own_transfer'] and r['kind']!='income' else None
+            r['share']=share['personal'] if share else None
+            r['share_stale']=bool(share and share['original']!=r['amount'])
+            if r['share_stale']:
+                if r['status']!='ignored':
+                    r['status']='review'
+                    r['included']=False
+                    r['review_reason']='Сумма покупки изменилась. Проверьте свою долю.'
+            elif share:
+                r['rubles']=rubles(r['share'])
             r['attention']=('pending' if r['pending'] and r['status']!='ignored' else 'review' if r['status']=='review'
                 else 'category' if r['included'] and r['category']=='Прочее' and not r['custom_category'] and not r['rule_id'] and not r['parts'] else '')
         return rows

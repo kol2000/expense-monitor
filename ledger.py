@@ -271,6 +271,22 @@ class Ledger(Features):
             record = db.execute('SELECT * FROM records WHERE id=?',(values['id'],)).fetchone()
             if not record:
                 raise ValueError('Операция не найдена')
+            if 'share' in values:
+                if values['share'] is None:
+                    db.execute('DELETE FROM shares WHERE id=?',(record['id'],))
+                else:
+                    entities = {(r['kind'],r['id']):json.loads(r['data']) for r in db.execute('SELECT * FROM entities')}
+                    raw = json.loads(record['raw'])
+                    if record['deleted'] or record['kind']=='income' or (record['source']=='zenmoney' and own_transfer(raw,entities)):
+                        raise ValueError('Долю можно указать только для покупки.')
+                    if values.get('original_amount') != record['amount']:
+                        raise ValueError('Сумма изменилась. Откройте операцию заново.')
+                    personal = cents(values['share'])
+                    if not 0 < personal < record['amount']:
+                        raise ValueError('Доля должна быть больше нуля и меньше суммы покупки.')
+                    if db.execute('SELECT 1 FROM splits WHERE id=?',(record['id'],)).fetchone():
+                        raise ValueError('Сначала снимите разделение по категориям.')
+                    db.execute('INSERT OR REPLACE INTO shares VALUES(?,?,?)',(record['id'],record['amount'],personal))
             if 'local_note' in values:
                 note=str(values['local_note']).strip()
                 if len(note)>2000: raise ValueError('Примечание: не более 2000 символов')

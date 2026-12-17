@@ -5,12 +5,13 @@ from datetime import datetime, date, timezone, timedelta
 
 AUDIT_TABLES = {'records':'id', 'record_details':'id', 'record_notes':'id', 'rules':'id', 'mapping':'original',
                 'categories':'name', 'subcategories':'category,name', 'category_aliases':'original',
-                'settings':'key', 'splits':'id', 'imports':'hash', 'reviews':'kind,key'}
+                'settings':'key', 'shares':'id', 'splits':'id', 'imports':'hash', 'reviews':'kind,key'}
 
 class Improvements:
     def improvements_init(self, db):
         db.executescript("""
             CREATE TABLE IF NOT EXISTS record_notes(id TEXT PRIMARY KEY,note TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS shares(id TEXT PRIMARY KEY,original INTEGER NOT NULL,personal INTEGER NOT NULL CHECK(personal>0 AND personal<original));
             CREATE TABLE IF NOT EXISTS splits(id TEXT PRIMARY KEY,amount INTEGER NOT NULL,parts TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,created TEXT NOT NULL,label TEXT NOT NULL,
                 changes TEXT NOT NULL,undone INTEGER NOT NULL DEFAULT 0,undoable INTEGER NOT NULL DEFAULT 1);
@@ -75,7 +76,7 @@ class Improvements:
                 for entry in db.execute('SELECT category,subcategory FROM '+table):
                     self.validate_detail(db,entry['category'],entry['subcategory'])
             record_ids={r[0] for r in db.execute('SELECT id FROM records')}
-            for table in ('record_details','record_notes','splits'):
+            for table in ('record_details','record_notes','splits','shares'):
                 if any(r[0] not in record_ids for r in db.execute('SELECT id FROM '+table)):
                     raise ValueError('Операция используется более новыми уточнениями. Отмените их сначала.')
             for entry in db.execute('SELECT parts FROM splits'):
@@ -91,6 +92,8 @@ class Improvements:
             if not row: raise ValueError('Операция не найдена')
             if values.get('remove'):
                 db.execute('DELETE FROM splits WHERE id=?',(row['id'],));return
+            if db.execute('SELECT 1 FROM shares WHERE id=?',(row['id'],)).fetchone():
+                raise ValueError('Сначала верните полную сумму покупки.')
             parts=values.get('parts')
             if not isinstance(parts,list) or not 2<=len(parts)<=20: raise ValueError('Укажите от 2 до 20 частей')
             clean=[]
