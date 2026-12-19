@@ -115,3 +115,21 @@ html[data-skin]:not([data-skin="forest"]) .badge.review,html[data-skin]:not([dat
 .share-fields button{font-size:18px;min-width:42px;padding:8px}
 .share-fields output{align-self:center;font-size:14px}
 .operations-table .numeric small,.amount small{display:block;font-weight:400;font-size:13px}
+
+aside{overflow-y:auto}
+#planSummary,.plan-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+#planSummary>div{padding:16px;border:1px solid var(--line);border-radius:12px}
+#planSummary strong{display:block;font-size:22px;margin-top:6px}
+#planSummary span,.plan-options p,#planList small{font-size:14px;opacity:.85}
+#planList small{display:block;margin-top:4px}
+#planList td{overflow-wrap:anywhere}
+.plan-options{margin-top:24px}
+.plan-options summary{cursor:pointer;font-weight:600}
+#planDialog{width:min(590px,94vw);max-height:90vh;overflow:auto}
+#planForm{display:grid;gap:14px}
+#planForm label{margin:0;min-width:0}
+#planForm .plan-check,#planChecks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#planForm .plan-check input{width:18px;height:18px;margin:0}
+#planForm p{margin:0}
+#planForm input:not([type=checkbox]),#planForm select{width:100%;min-width:0}
+#planError:empty{display:none}

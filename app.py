@@ -17,10 +17,12 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 from urllib.parse import parse_qs
 from ledger import Ledger, valid_date
+from subscriptions import Subscriptions
 
 ROOT = Path(__file__).parent
 DATA = Path(os.environ.get('DATA_DIR', ROOT / 'data'))
 ledger = Ledger(DATA / 'ledger.sqlite3')
+subscriptions = Subscriptions(ledger)
 sync_lock = threading.Lock()
 sessions = {}
 attempts = {}
@@ -70,7 +72,7 @@ def reply(start,status,payload,ctype='application/json; charset=utf-8',extra=Non
 
 def application(env,start):
     path, method = env.get('PATH_INFO','/'),env['REQUEST_METHOD']
-    if path=='/health': return reply(start,'200 OK',{'status':'ok','version':'0.4.2'})
+    if path=='/health': return reply(start,'200 OK',{'status':'ok','version':'0.5.0'})
     password=os.environ.get('APP_PASSWORD','')
     if len(password)<12: return reply(start,'503 Service Unavailable',{'error':'Задайте APP_PASSWORD длиной не менее 12 символов.'})
     try:
@@ -97,7 +99,7 @@ def application(env,start):
                 sessions[session]=now+86400*7
             secure='; Secure' if os.environ.get('COOKIE_SECURE','1')=='1' else ''
             return reply(start,'200 OK',{'ok':True},extra=[('Set-Cookie',f'session={session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800{secure}')])
-        if path in ('/','/app.js','/features.js','/improvements.js','/theme.js','/style.css','/manifest.webmanifest','/icon.svg') and method=='GET':
+        if path in ('/','/app.js','/subscriptions.js','/features.js','/improvements.js','/theme.js','/style.css','/manifest.webmanifest','/icon.svg') and method=='GET':
             file=ROOT/'static'/('index.html' if path=='/' else path[1:])
             return reply(start,'200 OK',file.read_bytes(),mimetypes.guess_type(str(file))[0] or 'application/octet-stream')
         cookie=SimpleCookie()
@@ -109,6 +111,9 @@ def application(env,start):
         if path=='/api/logout' and method=='POST':
             sessions.pop(session,None)
             return reply(start,'200 OK',{'ok':True},extra=[('Set-Cookie','session=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict')])
+        if path=='/api/subscriptions' and method in ('GET','POST'):
+            if method=='POST': subscriptions.save(body)
+            return reply(start,'200 OK',subscriptions.listing())
         if path=='/api/dashboard' and method=='GET':
             result=ledger.dashboard(month)
             result['zen_configured']=bool(os.environ.get('ZENMONEY_TOKEN'))
@@ -167,6 +172,7 @@ def application(env,start):
         return reply(start,'500 Internal Server Error',{'error':'Ошибка сервера. Данные операции не изменены.'})
 
 if os.environ.get('BACKGROUND_WORKER','1')=='1':
+    threading.Thread(target=subscriptions.run,daemon=True).start()
     threading.Thread(target=worker,daemon=True).start()
 
 if __name__=='__main__':
